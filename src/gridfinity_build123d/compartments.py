@@ -18,6 +18,7 @@ from build123d import (
 )
 
 from .constants import gf_bin
+from .utils import Utils
 
 if TYPE_CHECKING:
     from .features import CompartmentFeature
@@ -76,11 +77,12 @@ class Compartment:
             for feature in self.features:
                 feature.apply(part)
 
-            if not part.part:  # pragma: no cover
+            part_local = Utils.local_part(part)
+            if not part_local:  # pragma: no cover
                 msg = "Part is empty"
                 raise RuntimeError(msg)
 
-            bbox = part.part.bounding_box()
+            bbox = part_local.bounding_box()
 
             # Select only vertical edges
             fillet_edges = (
@@ -105,7 +107,7 @@ class Compartment:
 
             _ = fillet(fillet_edges, gf_bin.inner_radius)
 
-        return BasePartObject(part.part, rotation, align, mode)
+        return BasePartObject(Utils.local_part(part), rotation, align, mode)
 
 
 class Compartments:
@@ -232,11 +234,12 @@ class Compartments:
                                 height=height,
                             )
 
-        if not part.part:  # pragma: no cover
+        part_local = Utils.local_part(part)
+        if not part_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        return BasePartObject(part=part.part, rotation=rotation, align=align, mode=mode)
+        return BasePartObject(part=part_local, rotation=rotation, align=align, mode=mode)
 
     @staticmethod
     def _map_range(

@@ -70,7 +70,8 @@ class Bin(BasePartObject):
 
         with BuildPart() as part:
             _ = add(base)
-            if not part.part:  # pragma: no cover
+            part_local = Utils.local_part(part)
+            if not part_local:  # pragma: no cover
                 msg = "Part is empty"
                 raise RuntimeError(msg)
             if height_in_units:
@@ -89,7 +90,7 @@ class Bin(BasePartObject):
 
             _ = extrude(to_extrude=face, amount=bin_height)
             if compartments:
-                part_bbox = part.part.bounding_box()
+                part_bbox = Utils.local_part(part).bounding_box()
                 with Locations((0, 0, part_bbox.max.Z)):
                     _ = compartments.create(
                         size_x=face.length,
@@ -100,12 +101,12 @@ class Bin(BasePartObject):
                     )
 
             if lip:
-                with Locations((0, 0, part.part.bounding_box().max.Z)):
+                with Locations((0, 0, Utils.local_part(part).bounding_box().max.Z)):
                     _ = lip.create(
                         Utils.get_face_by_direction(part, Direction.TOP).outer_wire(),
                     )
 
-        super().__init__(part.part, rotation, align, mode)
+        super().__init__(Utils.local_part(part), rotation, align, mode)
 
 
 class StackingLip:
@@ -139,7 +140,7 @@ class StackingLip:
                 pt1_height = 1.2
                 that_one_point_x = 1.65
                 that_one_point_y = 1.65
-                width = profile.sketch.bounding_box().max.X
+                width = Utils.local_sketch(profile).bounding_box().max.X
 
                 _ = Polyline(
                     (0, 0),
@@ -166,14 +167,15 @@ class StackingLip:
                 with (
                     Locations((point.X, point.Z)),
                     Locations(
-                        (-profile.sketch.bounding_box().max.X, 0),
+                        (-Utils.local_sketch(profile).bounding_box().max.X, 0),
                     ),
                 ):
                     _ = add(profile)
             _ = sweep(sections=sweep_sketch.sketch, path=path)
 
-        if not part.part:  # pragma: no cover
+        part_local = Utils.local_part(part)
+        if not part_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        return BasePartObject(part.part, rotation, align, mode)
+        return BasePartObject(part_local, rotation, align, mode)

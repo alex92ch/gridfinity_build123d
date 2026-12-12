@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from enum import Enum, auto
+from typing import cast
 
 from build123d import (
     Align,
@@ -23,6 +24,7 @@ from build123d import (
     Polyline,
     Rectangle,
     RectangleRounded,
+    Rotation,
     RotationLike,
     Sketch,
     add,  # pyright: ignore[reportUnknownVariableType]
@@ -34,6 +36,9 @@ from build123d import (
 )
 
 from .constants import gridfinity_standard
+
+# Attribute holding the unplaced part of a BuildPart in build123d >= 0.12.
+_PART_LOCAL = "part_local"
 
 
 class UnsuportedEnumValueError(Exception):
@@ -137,6 +142,58 @@ class Utils:  # pylint: disable=too-few-public-methods
     """
 
     @staticmethod
+    def local_part(builder: BuildPart) -> Part:
+        """Return the part of a builder in the builder's own coordinates.
+
+        Since build123d 0.12 a builder publishes its result through an enclosing
+        ``Locations`` context, also when the builder lives in a helper that is called
+        inside such a context. ``BuildPart.part`` then returns the already placed part
+        and ``BuildPart.part_local`` the unplaced one. The objects in this library place
+        their result themselves (``BasePartObject``), so they need the unplaced part.
+        Older build123d versions have no ``part_local`` and ``part`` is unplaced.
+
+        Args:
+            builder (BuildPart): builder to read the part from.
+
+        Raises:
+            RuntimeError: the builder holds no part.
+
+        Returns:
+            Part: the part in local coordinates.
+        """
+        if hasattr(builder, _PART_LOCAL):  # pragma: no branch - build123d >= 0.12
+            part = cast("Part | None", getattr(builder, _PART_LOCAL))
+        else:  # pragma: no cover - build123d < 0.12
+            part = builder.part
+        if part is None:  # pragma: no cover
+            msg = "Part is empty"
+            raise RuntimeError(msg)
+        return part
+
+    @staticmethod
+    def local_sketch(builder: BuildSketch) -> Sketch:
+        """Return the sketch of a builder in the builder's own coordinates.
+
+        Since build123d 0.12 ``BuildSketch.sketch`` is placed through an enclosing
+        ``Locations`` context, see :meth:`local_part`. ``sketch_local`` is unplaced in
+        all supported build123d versions.
+
+        Args:
+            builder (BuildSketch): builder to read the sketch from.
+
+        Raises:
+            RuntimeError: the builder holds no sketch.
+
+        Returns:
+            Sketch: the sketch in local coordinates.
+        """
+        sketch = builder.sketch_local
+        if sketch is None:  # pragma: no cover
+            msg = "Sketch is empty"
+            raise RuntimeError(msg)
+        return sketch
+
+    @staticmethod
     def attach(
         context: BuildPart,
         part: Part,
@@ -156,10 +213,7 @@ class Utils:  # pylint: disable=too-few-public-methods
         Raises:
             UnsuportedEnumValueError: Unsuported Enum value
         """
-        context_part = context.part
-        if not isinstance(context_part, Part):  # pragma: no cover
-            msg = "Context has no part"
-            raise TypeError(msg)
+        context_part = Utils.local_part(context)
 
         location: tuple[float, float, float] = (0, 0, 0)
 
@@ -277,9 +331,9 @@ class Utils:  # pylint: disable=too-few-public-methods
         width: float | None = None,
         length: float | None = None,
         rotation: float = 0,
-        align: Align | tuple[Align, Align] = Align.CENTER,
+        align: Align | tuple[Align, Align] | None = Align.CENTER,
         mode: Mode = Mode.ADD,
-    ) -> BaseSketchObject:
+    ) -> Sketch:
         """Place multiple instances of a sketch according to a grid.
 
         Args:
@@ -292,8 +346,11 @@ class Utils:  # pylint: disable=too-few-public-methods
                 object. Defaults to Align.CENTER.
             mode (Mode, optional): Combination mode. Defaults to Mode.ADD.
 
+        Raises:
+            ValueError: grid does not reasemble locations
+
         Returns:
-            BaseSketchObject: gridlike sketch
+            Sketch: gridlike sketch
 
         """
         bbox = obj.bounding_box()
@@ -304,10 +361,29 @@ class Utils:  # pylint: disable=too-few-public-methods
 
         locations = Utils.locate_grid(grid, width, length)
 
+        if not locations:
+            msg = f"grid {grid} does not reasemble locations"
+            raise ValueError(msg)
+
         with BuildSketch() as sketch, Locations(locations):
             _ = add(obj)
 
-        return BaseSketchObject(sketch.sketch, rotation, align, mode)
+        grid_sketch = Utils.local_sketch(sketch)
+        try:
+            return BaseSketchObject(grid_sketch, rotation, align, mode)
+        except RuntimeError:
+            # build123d >= 0.12 refuses a BaseSketchObject inside other builders such as
+            # BuildPart. Return a standalone sketch there, as older versions did.
+            pass
+
+        if align is not None:
+            align_2d = (align, align) if isinstance(align, Align) else align
+            grid_sketch = grid_sketch.moved(
+                Location(grid_sketch.bounding_box().to_align_offset(align_2d)),
+            )
+        if rotation != 0:
+            grid_sketch = grid_sketch.moved(Rotation(0, 0, rotation))
+        return Sketch(grid_sketch.faces())
 
     @staticmethod
     def place_by_grid(
@@ -353,11 +429,12 @@ class Utils:  # pylint: disable=too-few-public-methods
         with BuildPart() as part, Locations(locations):
             _ = add(obj)
 
-        if not part.part:  # pragma: no cover
+        part_local = Utils.local_part(part)
+        if not part_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        return BasePartObject(part.part, rotation, align, mode)
+        return BasePartObject(part_local, rotation, align, mode)
 
     @staticmethod
     def create_bin_platform(
@@ -392,7 +469,12 @@ class Utils:  # pylint: disable=too-few-public-methods
         with BuildSketch() as base:
             _ = Rectangle(length, width)
 
-        base_grid = Utils.place_sketch_by_grid(base.sketch, grid, width=width, length=length)
+        base_grid = Utils.place_sketch_by_grid(
+            Utils.local_sketch(base),
+            grid,
+            width=width,
+            length=length,
+        )
 
         with BuildPart() as part:
             with BuildSketch() as base:
@@ -402,11 +484,12 @@ class Utils:  # pylint: disable=too-few-public-methods
 
             _ = extrude(amount=gridfinity_standard.bottom.platform_height)
 
-        if not part.part:  # pragma: no cover
+        part_local = Utils.local_part(part)
+        if not part_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        return BasePartObject(part.part, rotation, align, mode)
+        return BasePartObject(part_local, rotation, align, mode)
 
     @staticmethod
     def create_profile_block(
@@ -462,11 +545,12 @@ class Utils:  # pylint: disable=too-few-public-methods
             path = part.wires().sort_by(Axis.Z)[-1]
             _ = sweep(sections=profile.sketch, path=path, mode=Mode.SUBTRACT)
 
-        if not part.part:  # pragma: no cover
+        part_local = Utils.local_part(part)
+        if not part_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        return BasePartObject(part.part, rotation, align, mode)
+        return BasePartObject(part_local, rotation, align, mode)
 
 
 class StackProfile(BaseSketchObject):

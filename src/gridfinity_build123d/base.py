@@ -80,11 +80,12 @@ class Base(BasePartObject):
                     ),
                 )
 
-        if not base.part:  # pragma: no cover
+        base_local = Utils.local_part(base)
+        if not base_local:  # pragma: no cover
             msg = "Base is empty"
             raise RuntimeError(msg)
 
-        super().__init__(base.part, rotation, align, mode)
+        super().__init__(base_local, rotation, align, mode)
 
 
 class BaseEqual(Base):
@@ -154,11 +155,12 @@ class BaseBlock(BasePartObject):
             for feature in features:
                 feature.apply(baseblock)
 
-        if not baseblock.part:  # pragma: no cover
+        baseblock_local = Utils.local_part(baseblock)
+        if not baseblock_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        super().__init__(baseblock.part, rotation, align, mode)
+        super().__init__(baseblock_local, rotation, align, mode)
 
 
 class BaseBlockPlatform(BasePartObject):
@@ -206,8 +208,9 @@ class BaseBlockPlatform(BasePartObject):
             for feature in features:
                 feature.apply(baseblock_platform)
 
-        if not baseblock_platform.part:  # pragma: no cover
+        baseblock_platform_local = Utils.local_part(baseblock_platform)
+        if not baseblock_platform_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        super().__init__(baseblock_platform.part, rotation, align, mode)
+        super().__init__(baseblock_platform_local, rotation, align, mode)

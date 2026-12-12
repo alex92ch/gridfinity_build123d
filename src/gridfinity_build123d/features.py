@@ -22,7 +22,6 @@ from build123d import (
     Line,
     Locations,
     Mode,
-    Part,
     Plane,
     PolarLocations,
     Polyline,
@@ -42,7 +41,7 @@ from build123d import (
 )
 
 from .constants import gf_bin, gridfinity_standard
-from .utils import ObjectCreate
+from .utils import ObjectCreate, Utils
 
 if TYPE_CHECKING:
     from .feature_locations import FeatureLocation
@@ -79,11 +78,7 @@ class ObjectFeature(Feature, ObjectCreate, ABC):
     @override
     def apply(self, context: BuildPart) -> None:
         if self._feature_location:
-            context_part = context.part
-            if not isinstance(context_part, Part):  # pragma: no cover
-                msg = "Context has no part"
-                raise ValueError(msg)
-
+            context_part = Utils.local_part(context)
             with self._feature_location.apply_to(context_part):
                 _ = self.create_obj()
         else:
@@ -127,11 +122,12 @@ class HoleFeature(ObjectFeature):
         with BuildPart() as part:
             _ = Hole(radius=self.radius, depth=self.depth, mode=Mode.ADD)
 
-        if not part.part:  # pragma: no cover
+        part_local = Utils.local_part(part)
+        if not part_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        return BasePartObject(part.part, rotation, align, mode)
+        return BasePartObject(part_local, rotation, align, mode)
 
 
 class PolygonHoleFeature(ObjectFeature):
@@ -174,11 +170,12 @@ class PolygonHoleFeature(ObjectFeature):
                 )
             _ = extrude(amount=self.depth, both=True)
 
-        if not part.part:  # pragma: no cover
+        part_local = Utils.local_part(part)
+        if not part_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        return BasePartObject(part.part, rotation, align, mode)
+        return BasePartObject(part_local, rotation, align, mode)
 
 
 class ScrewHole(HoleFeature):
@@ -260,11 +257,12 @@ class ScrewHoleCountersink(ScrewHole):
                 mode=Mode.ADD,
             )
 
-        if not part.part:  # pragma: no cover
+        part_local = Utils.local_part(part)
+        if not part_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        return BasePartObject(part.part, rotation, align, mode)
+        return BasePartObject(part_local, rotation, align, mode)
 
 
 class ScrewHoleCounterbore(ScrewHole):
@@ -308,11 +306,12 @@ class ScrewHoleCounterbore(ScrewHole):
                 mode=Mode.ADD,
             )
 
-        if not part.part:  # pragma: no cover
+        part_local = Utils.local_part(part)
+        if not part_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        return BasePartObject(part.part, rotation, align, mode)
+        return BasePartObject(part_local, rotation, align, mode)
 
 
 class GridfinityRefinedConnectionCutout(ObjectFeature):
@@ -345,11 +344,12 @@ class GridfinityRefinedConnectionCutout(ObjectFeature):
                 _ = make_face()
             _ = extrude(sketch.sketch, -thickness)
 
-        if not part.part:  # pragma: no cover
+        part_local = Utils.local_part(part)
+        if not part_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        return BasePartObject(part.part, rotation, align, mode)
+        return BasePartObject(part_local, rotation, align, mode)
 
 
 class GridfinityRefinedScrewHole(ScrewHoleCountersink):
@@ -419,11 +419,12 @@ class GridfinityRefinedThreadedScrewHole(ScrewHoleCountersink):
                 align=(Align.CENTER, Align.CENTER, Align.MAX),
             )
 
-        if not part.part:  # pragma: no cover
+        part_local = Utils.local_part(part)
+        if not part_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        return BasePartObject(part.part, rotation, align, mode)
+        return BasePartObject(part_local, rotation, align, mode)
 
 
 class GridfinityRefinedMagnetHolePressfit(ObjectFeature):
@@ -499,11 +500,12 @@ class GridfinityRefinedMagnetHolePressfit(ObjectFeature):
                     align=(Align.CENTER, Align.CENTER, Align.MAX),
                 )
 
-        if not part.part:  # pragma: no cover
+        part_local = Utils.local_part(part)
+        if not part_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        return BasePartObject(part.part, rotation, align, mode)
+        return BasePartObject(part_local, rotation, align, mode)
 
 
 class GridfinityRefinedMagnetHoleSide(ObjectFeature):
@@ -550,11 +552,12 @@ class GridfinityRefinedMagnetHoleSide(ObjectFeature):
             _ = add(sketch2)
             _ = extrude(amount=-thickness - bottom_thickness)
 
-        if not part.part:  # pragma: no cover
+        part_local = Utils.local_part(part)
+        if not part_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        return BasePartObject(part.part, rotation, align, mode)
+        return BasePartObject(part_local, rotation, align, mode)
 
 
 class Weighted(ObjectFeature):
@@ -600,11 +603,12 @@ class Weighted(ObjectFeature):
                 _ = add(sketch)
             _ = extrude(amount=appendix_height, dir=(0, 0, -1))
 
-        if not part.part:  # pragma: no cover
+        part_local = Utils.local_part(part)
+        if not part_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        return BasePartObject(part.part, rotation, align, mode)
+        return BasePartObject(part_local, rotation, align, mode)
 
 
 class CompartmentFeature(ContextFeature, ABC):
