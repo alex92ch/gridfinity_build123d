@@ -11,6 +11,7 @@ from build123d import (
     BasePartObject,
     Box,
     BuildPart,
+    Locations,
     Mode,
     Part,
     RotationLike,
@@ -51,7 +52,7 @@ class FeatureTest(testutils.UtilTestCase):
                 return Box(1, 1, 1)  # pragma: no cover
 
         context = MagicMock(spec=BuildPart)
-        context.part = MagicMock(spec=Part)
+        context.part = context.part_local = MagicMock(spec=Part)
         f_location = MagicMock(spec=FeatureLocation)
         feature = TestFeature(f_location)
         feature.apply(context)
@@ -292,6 +293,15 @@ class WeightedTest(testutils.UtilTestCase):
         bbox = part.bounding_box()
         self.assertVectorAlmostEqual((38.4, 38.4, 4.0), bbox.size)
         self.assertAlmostEqual(2347.820069221863, part.volume)
+
+    def test_weighted_placed_once_by_locations(self) -> None:
+        f_loc = MagicMock(spec=FeatureLocation)
+
+        with BuildPart() as part, Locations((10, 0, 0)):
+            _ = Weighted(f_loc).create_obj(mode=Mode.ADD)
+
+        bbox = part.part.bounding_box()
+        self.assertVectorAlmostEqual((10, 0, -2), bbox.center())
 
 
 class LabelTest(testutils.UtilTestCase):

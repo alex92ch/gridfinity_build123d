@@ -81,7 +81,8 @@ class BasePlateBlockFrame(BasePlateBlock):
         with BuildPart() as block:
             _ = Utils.create_profile_block(StackProfile.ProfileType.PLATE)
 
-        if not block.part:  # pragma: no cover
+        block_local = Utils.local_part(block)
+        if not block_local:  # pragma: no cover
             msg = "block is empty"
             raise RuntimeError(msg)
 
@@ -89,19 +90,20 @@ class BasePlateBlockFrame(BasePlateBlock):
             _ = Box(
                 42,
                 42,
-                block.part.bounding_box().size.Z,
+                block_local.bounding_box().size.Z,
                 align=(Align.CENTER, Align.CENTER, Align.MIN),
             )
-            _ = add(block.part, mode=Mode.SUBTRACT)
+            _ = add(block_local, mode=Mode.SUBTRACT)
 
             for feature in self.features:
                 feature.apply(part)
 
-        if not part.part:  # pragma: no cover
+        part_local = Utils.local_part(part)
+        if not part_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        return BasePartObject(part.part, rotation, align, mode)
+        return BasePartObject(part_local, rotation, align, mode)
 
 
 class BasePlateBlockFull(BasePlateBlock):
@@ -141,11 +143,12 @@ class BasePlateBlockFull(BasePlateBlock):
 
             _ = add(frame)
 
-        if not part.part:  # pragma: no cover
+        part_local = Utils.local_part(part)
+        if not part_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        return BasePartObject(part.part, rotation, align, mode)
+        return BasePartObject(part_local, rotation, align, mode)
 
 
 class BasePlateBlockSkeleton(BasePlateBlockFull):
@@ -180,11 +183,12 @@ class BasePlateBlockSkeleton(BasePlateBlockFull):
                 _ = make_face()
             _ = extrude(amount=-self.bottom_height, mode=Mode.SUBTRACT)
 
-        if not part.part:  # pragma: no cover
+        part_local = Utils.local_part(part)
+        if not part_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        return BasePartObject(part.part, rotation, align, mode)
+        return BasePartObject(part_local, rotation, align, mode)
 
 
 class BasePlate(BasePartObject):
@@ -224,11 +228,12 @@ class BasePlate(BasePartObject):
         with BuildPart() as part:
             _ = Utils.place_by_grid(baseplate_block.create_obj(mode=Mode.PRIVATE), grid)
 
-            if not part.part:  # pragma: no cover
+            part_local = Utils.local_part(part)
+            if not part_local:  # pragma: no cover
                 msg = "Part is empty"
                 raise RuntimeError(msg)
 
-            z_height = part.part.bounding_box().size.Z
+            z_height = part_local.bounding_box().size.Z
 
             def edge_filter(shape: Shape[Edge]) -> bool:
                 inner_edge = shape.edge()
@@ -244,7 +249,7 @@ class BasePlate(BasePartObject):
             for feature in self.features:
                 feature.apply(part)
 
-        super().__init__(part.part, rotation, align, mode)
+        super().__init__(Utils.local_part(part), rotation, align, mode)
 
 
 class BasePlateEqual(BasePlate):

@@ -24,6 +24,8 @@ from build123d import (
     mirror,
 )
 
+from .utils import Utils
+
 
 class GridfinityRefinedConnector(BasePartObject):
     """Gridfiniity refined connector.
@@ -70,8 +72,9 @@ class GridfinityRefinedConnector(BasePartObject):
 
             _ = chamfer(edges, chamfer_value)
 
-        if not part.part:  # pragma: no cover
+        part_local = Utils.local_part(part)
+        if not part_local:  # pragma: no cover
             msg = "Part is empty"
             raise RuntimeError(msg)
 
-        super().__init__(part.part, rotation, align, mode)
+        super().__init__(part_local, rotation, align, mode)

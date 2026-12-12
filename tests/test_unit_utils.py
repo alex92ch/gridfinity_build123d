@@ -2,7 +2,16 @@ from enum import Enum, auto
 from unittest import TestCase
 
 import testutils
-from build123d import Axis, Box, BuildPart, BuildSketch, Rectangle, Vector, add
+from build123d import (
+    Axis,
+    Box,
+    BuildPart,
+    BuildSketch,
+    Locations,
+    Rectangle,
+    Vector,
+    add,
+)
 
 from gridfinity_build123d.utils import (
     Attach,
@@ -256,7 +265,7 @@ class UtilsPlaceByGridTest(TestCase):
         self.assertEqual(Vector(30, 32, 20), bbox.size)
 
 
-class UtilsPlaceSketchByGridTest(TestCase):
+class UtilsPlaceSketchByGridTest(testutils.UtilTestCase):
     def test_place_sketch_by_grid_one(self) -> None:
         rect = Rectangle(10, 15)
         grid = [[True]]
@@ -325,3 +334,35 @@ class UtilsPlaceSketchByGridTest(TestCase):
 
         bbox = part.bounding_box()
         self.assertEqual(Vector(30, 32, 0), bbox.size)
+
+    def test_place_sketch_by_grid_in_buildpart(self) -> None:
+        rect = Rectangle(10, 15)
+        grid = [[True, True]]
+        with BuildPart():
+            sketch = Utils.place_sketch_by_grid(rect, grid, rotation=90)
+
+        bbox = sketch.bounding_box()
+        self.assertVectorAlmostEqual((15, 20, 0), bbox.size)
+
+    def test_place_sketch_by_grid_in_buildsketch(self) -> None:
+        rect = Rectangle(10, 15)
+        grid = [[True, True]]
+        with BuildSketch() as sketch:
+            _ = Utils.place_sketch_by_grid(rect, grid)
+
+        bbox = sketch.sketch.bounding_box()
+        self.assertVectorAlmostEqual((20, 15, 0), bbox.size)
+
+
+def _create_box_builder() -> BuildPart:
+    with BuildPart() as part:
+        _ = Box(1, 1, 1)
+    return part
+
+
+class UtilsLocalPartTest(testutils.UtilTestCase):
+    def test_local_part_ignores_enclosing_locations(self) -> None:
+        with BuildPart(), Locations((100, 0, 0)):
+            builder = _create_box_builder()
+
+        self.assertVectorAlmostEqual((0, 0, 0), Utils.local_part(builder).center())
